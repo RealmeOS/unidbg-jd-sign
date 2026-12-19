@@ -1,6 +1,5 @@
-
 # unidbg-jd-sign
-某东sign app version 11.0.2
+某东sign/jdgs
 
 ### 使用方式:
 1.加载到idea
@@ -10,17 +9,13 @@
 3.运行 `UnidbgServerApplication.java` 即可启动服务
 
 ### 修改配置和代码
-通过 `application.properties` 自行修改服务的地址(默认`0.0.0.0`就行)和端口(默认是`8888`)
+通过 `application.properties` 自行修改服务的地址(默认`0.0.0.0`就行)和端口(默认是`5050`)
 
-修改绝对路径为你的apk所在的文件夹
+修改绝对路径为你的so所在的文件夹
 
-apk.path = F:/jd/jd.apk
+so.path = /root/jd/libjdbitmapkit.so
 
-so.path = F:/jd/libjdbitmapkit.so
-
-（apk不提供自行网上下载最新版）
-
-（so文件提取 把apk重命名为.zip 用压缩软件打开\lib\armeabi-v7a下面即可找到so文件）
+jdg.so.path = /root/jd/libjdg.so
 
 ### 打jar包
 配置好maven环境的前提下，项目主目录执行
@@ -41,3 +36,6 @@ java -jar unidbg-server-1.0.0.jar
 查看 根目录 忒星59-20.py
 ```
 
+### 接口
+- `/sign`：参数 `functionId`、`body`，返回签名 query 串
+- `/jdgs`：参数 `uri`，返回 jdgs JSON 字符串

@@ -12,29 +12,25 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.io.ClassPathResource;
 
 import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 
 @Configuration
 public class JDConfiguration {
 
     public static String pkgName = "com.jingdong.app.mall";
-    @Value("${apk.path}")
-    public String apkPath;
     @Value("${so.path}")
     public String soPath;
 
     @Bean(name = "jdVm")
-    public JDVm jdVm() throws IOException {
+    public JDVm jdVm() {
         JDVm jdVm = new JDVm();
 
         AndroidEmulator emulator = AndroidEmulatorBuilder.for64Bit().setProcessName(pkgName).build();
         final Memory memory = emulator.getMemory();
         memory.setLibraryResolver(new AndroidResolver(23));
-        VM vm = emulator.createDalvikVM(new File(apkPath));
+        VM vm = emulator.createDalvikVM();
         vm.setJni(new JDJni());
         jdVm.setEmulator(emulator);
         jdVm.setVm(vm);

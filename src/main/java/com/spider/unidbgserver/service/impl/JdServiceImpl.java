@@ -7,12 +7,14 @@ import com.github.unidbg.linux.android.dvm.VM;
 import com.spider.unidbgserver.service.JdService;
 import com.spider.unidbgserver.vm.JDVm;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 @Service
 public class JdServiceImpl implements JdService {
 
     @Autowired
+    @Qualifier("jdVm")
     JDVm jdVm;
 
     @Override
@@ -26,7 +28,7 @@ public class JdServiceImpl implements JdService {
                 body,
                 uuid,
                 "android",
-                "12.2.2");
+                "16.2.85");
         return ret.getValue();
     }
 }

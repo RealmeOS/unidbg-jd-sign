@@ -1,20 +1,47 @@
 package com.spider.unidbgserver.jni;
 
 import com.github.unidbg.linux.android.dvm.*;
+import com.github.unidbg.linux.android.dvm.array.ArrayObject;
 import com.github.unidbg.linux.android.dvm.array.ByteArray;
 import com.github.unidbg.linux.android.dvm.jni.ProxyDvmObject;
 import com.github.unidbg.linux.android.dvm.wrapper.DvmInteger;
-import sun.security.pkcs.PKCS7;
-import sun.security.pkcs.ParsingException;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.ObjectOutputStream;
+import java.security.cert.Certificate;
+import java.security.cert.CertificateException;
+import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
+import java.util.Collection;
 
 public class JDJni extends AbstractJni {
 
     private static final String APK_PATH = "/data/app/com.jingdong.app.mall.apk";
+    private static final String PKG_NAME = "com.jingdong.app.mall";
+    private static final String RSA_RESOURCE = "/JINGDONG.RSA";
+    private static final String CERT_RESOURCE = "/JINGDONG.CER";
+    private static final byte[] JINGDONG_RSA = loadResource(RSA_RESOURCE);
+    private static final byte[] JINGDONG_CERT = loadResource(CERT_RESOURCE);
+
+    private static byte[] loadResource(String name) {
+        try (InputStream in = JDJni.class.getResourceAsStream(name)) {
+            if (in == null) {
+                throw new IllegalStateException("Missing resource: " + name);
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+            }
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 
     @Override
     public DvmObject<?> getStaticObjectField(BaseVM vm, DvmClass dvmClass, String signature) {
@@ -32,6 +59,9 @@ public class JDJni extends AbstractJni {
             case "android/content/pm/ApplicationInfo->sourceDir:Ljava/lang/String;": {
                 return new StringObject(vm, APK_PATH);
             }
+            case "android/content/pm/PackageInfo->signatures:[Landroid/content/pm/Signature;": {
+                return new ArrayObject(vm.resolveClass("android/content/pm/Signature").newObject(null));
+            }
         }
         return super.getObjectField(vm, dvmObject, signature);
     }
@@ -46,9 +76,9 @@ public class JDJni extends AbstractJni {
                 if (APK_PATH.equals(apkPath.getValue()) &&
                         "META-INF/".equals(directory.getValue()) &&
                         ".RSA".equals(filename.getValue())) {
-                    byte[] data = vm.unzip("META-INF/JINGDONG.RSA");
-                    return new ByteArray(vm, data);
+                    return new ByteArray(vm, JINGDONG_RSA);
                 }
+                break;
             }
             case "com/jingdong/common/utils/BitmapkitZip->objectToBytes(Ljava/lang/Object;)[B": {
                 DvmObject<?> obj = varArg.getObjectArg(0);
@@ -56,7 +86,7 @@ public class JDJni extends AbstractJni {
                 return new ByteArray(vm, bytes);
             }
         }
-        return super.callStaticObjectMethod(vm ,dvmClass, signature, varArg);
+        return super.callStaticObjectMethod(vm, dvmClass, signature, varArg);
     }
 
     @Override
@@ -64,23 +94,37 @@ public class JDJni extends AbstractJni {
         switch (signature) {
             case "sun/security/pkcs/PKCS7-><init>([B)V": {
                 ByteArray array = varArg.getObjectArg(0);
-                try {
-                    return vm.resolveClass("sun/security/pkcs/PKCS7").newObject(new PKCS7(array.getValue()));
-                } catch (ParsingException e) {
-                    throw new IllegalStateException(e);
-                }
+                return vm.resolveClass("sun/security/pkcs/PKCS7").newObject(parseCertificates(array.getValue()));
             }
         }
         return super.newObject(vm, dvmClass, signature, varArg);
+    }
+
+    private static X509Certificate[] parseCertificates(byte[] pkcs7) {
+        try {
+            CertificateFactory factory = CertificateFactory.getInstance("X.509");
+            Collection<? extends Certificate> certificates = factory.generateCertificates(new ByteArrayInputStream(pkcs7));
+            return certificates.toArray(new X509Certificate[0]);
+        } catch (CertificateException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @Override
     public DvmObject<?> callObjectMethod(BaseVM vm, DvmObject<?> dvmObject, String signature, VarArg varArg) {
         switch (signature) {
             case "sun/security/pkcs/PKCS7->getCertificates()[Ljava/security/cert/X509Certificate;": {
-                PKCS7 pkcs7 = (PKCS7) dvmObject.getValue();
-                X509Certificate[] certificates = pkcs7.getCertificates();
+                X509Certificate[] certificates = (X509Certificate[]) dvmObject.getValue();
                 return ProxyDvmObject.createObject(vm, certificates);
+            }
+            case "android/app/Activity->getPackageName()Ljava/lang/String;":
+            case "android/app/Application->getPackageName()Ljava/lang/String;":
+            case "android/content/Context->getPackageName()Ljava/lang/String;":
+            case "android/content/ContextWrapper->getPackageName()Ljava/lang/String;": {
+                return new StringObject(vm, PKG_NAME);
+            }
+            case "android/content/pm/Signature->toByteArray()[B": {
+                return new ByteArray(vm, JINGDONG_CERT);
             }
         }
         return super.callObjectMethod(vm, dvmObject, signature, varArg);
